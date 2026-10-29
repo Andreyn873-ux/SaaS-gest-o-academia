@@ -1,0 +1,15 @@
+# Dependências
+node_modules/
+
+# Arquivos gerados
+backend/dist/
+
+# Credenciais
+.env
+.env.*
+!.env.example
+
+# Configuração inicial duplicada da raiz
+/.package-lock.json
+/package.json
+/tsconfig.json
