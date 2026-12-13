@@ -202,6 +202,34 @@ app.delete('/alunos/:id', async (req, res) => {
     }
 });
 
+app.get("/mensalidades", async (req, res) => {
+    try {
+        const resultado = await pool.query(`
+            SELECT
+                m.id,
+                m.aluno_id,
+                a.nome AS aluno,
+                m.mes_referencia,
+                m.valor,
+                m.data_vencimento,
+                m.status,
+                m.data_pagamento
+            FROM academia.mensalidades m
+            INNER JOIN academia.alunos a
+                ON m.aluno_id = a.id
+            ORDER BY m.data_vencimento ASC;
+        `);
+
+        return res.json(resultado.rows);
+
+    } catch (error) {
+        console.error(error);
+        return res.status(500).json({
+            erro: "Erro ao buscar mensalidades"
+        });
+    }
+});
+
 app.listen(PORT, () => {
     console.log(`Servidor rodando na porta ${PORT}`);
 });
