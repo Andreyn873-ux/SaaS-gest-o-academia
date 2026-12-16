@@ -204,6 +204,25 @@ app.delete('/alunos/:id', async (req, res) => {
 
 app.get("/mensalidades", async (req, res) => {
     try {
+        const filtros: string[] = [];
+        const valores: any[] = [];
+
+        const { status, mes } = req.query;
+
+        if (status) {
+            filtros.push(`m.status = $${valores.length + 1}`);
+            valores.push(status);
+        }
+
+        if (mes) {
+            filtros.push(`m.mes_referencia = $${valores.length + 1}`);
+            valores.push(`${mes}-01`);
+        }
+
+        const where = filtros.length > 0
+            ? `WHERE ${filtros.join(" AND ")}`
+            : "";
+
         const resultado = await pool.query(`
             SELECT
                 m.id,
@@ -217,8 +236,9 @@ app.get("/mensalidades", async (req, res) => {
             FROM academia.mensalidades m
             INNER JOIN academia.alunos a
                 ON m.aluno_id = a.id
+            ${where}
             ORDER BY m.data_vencimento ASC;
-        `);
+        `, valores);
 
         return res.json(resultado.rows);
 
@@ -230,6 +250,10 @@ app.get("/mensalidades", async (req, res) => {
     }
 });
 
+
+
 app.listen(PORT, () => {
     console.log(`Servidor rodando na porta ${PORT}`);
 });
+
+
