@@ -250,6 +250,56 @@ app.get("/mensalidades", async (req, res) => {
     }
 });
 
+app.patch("/mensalidades/:id/pagar", async (req, res) => {
+    try {
+        const id = Number(req.params.id);
+
+        if (!Number.isInteger(id) || id <= 0) {
+            return res.status(400).json({
+                erro: "ID inválido"
+            });
+        }
+
+        const resultado = await pool.query(`
+            UPDATE academia.mensalidades
+            SET
+                status = 'PAGO',
+                data_pagamento = CURRENT_DATE
+            WHERE id = $1
+            AND status = 'PENDENTE'
+            RETURNING *;
+        `, [id]);
+
+        if (resultado.rowCount === 0) {
+            const mensalidade = await pool.query(`
+                SELECT id, status
+                FROM academia.mensalidades
+                WHERE id = $1;
+            `, [id]);
+
+            if (mensalidade.rowCount === 0) {
+                return res.status(404).json({
+                    erro: "Mensalidade não encontrada"
+                });
+            }
+
+            return res.status(409).json({
+                erro: "Esta mensalidade já foi paga"
+            });
+        }
+
+        return res.json({
+            mensagem: "Pagamento registrado com sucesso",
+            mensalidade: resultado.rows[0]
+        });
+
+    } catch (error) {
+        console.error(error);
+        return res.status(500).json({
+            erro: "Erro ao registrar pagamento"
+        });
+    }
+});
 
 
 app.listen(PORT, () => {
