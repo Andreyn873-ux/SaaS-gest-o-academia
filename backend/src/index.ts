@@ -1,5 +1,6 @@
 import express from 'express';
 import { pool } from './database.js';
+import { iniciarMensalidadesJob } from './jobs/mensalidadesJob.js';
 
 const app = express();
 const PORT = 3000;
@@ -301,6 +302,7 @@ app.patch("/mensalidades/:id/pagar", async (req, res) => {
     }
 });
 
+iniciarMensalidadesJob();
 
 app.listen(PORT, () => {
     console.log(`Servidor rodando na porta ${PORT}`);
