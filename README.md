@@ -36,7 +36,7 @@ O projeto também tem como objetivo aplicar conhecimentos de desenvolvimento Bac
 - AFASTADO
 - INATIVO
 
-## 🗄️ Banco de dados
+## Banco de dados
 
 O projeto utiliza PostgreSQL, com um schema chamado `academia`.
 
