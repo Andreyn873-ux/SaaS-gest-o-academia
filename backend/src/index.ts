@@ -302,10 +302,130 @@ app.patch("/mensalidades/:id/pagar", async (req, res) => {
     }
 });
 
+app.get("/dashboard/resumo", async (req, res) => {
+    try {
+        const [resumoResultado, alunosResultado] = await Promise.all([
+            pool.query(`
+                SELECT
+                    (SELECT COUNT(*) FROM academia.alunos
+                     WHERE status = 'ATIVO') AS alunos_ativos,
+
+                    (SELECT COUNT(*) FROM academia.alunos
+                     WHERE status = 'AFASTADO') AS alunos_afastados,
+
+                    (SELECT COUNT(*) FROM academia.alunos
+                     WHERE status = 'INATIVO') AS alunos_inativos,
+
+                    COALESCE((
+                        SELECT SUM(valor)
+                        FROM academia.mensalidades
+                        WHERE status = 'PAGO'
+                          AND data_pagamento >= DATE_TRUNC('month', CURRENT_DATE)::DATE
+                          AND data_pagamento < (
+                              DATE_TRUNC('month', CURRENT_DATE)
+                              + INTERVAL '1 month'
+                          )::DATE
+                    ), 0) AS recebido_no_mes,
+
+                    COALESCE((
+                        SELECT SUM(valor)
+                        FROM academia.mensalidades
+                        WHERE status = 'PENDENTE'
+                    ), 0) AS valor_em_aberto,
+
+                    COUNT(*) FILTER (
+                        WHERE status = 'PENDENTE'
+                          AND data_vencimento < CURRENT_DATE
+                    ) AS mensalidades_vencidas,
+
+                    COUNT(*) FILTER (
+                        WHERE status = 'PENDENTE'
+                          AND data_vencimento >= CURRENT_DATE
+                    ) AS mensalidades_a_vencer
+
+                FROM academia.mensalidades;
+            `),
+            pool.query(`
+                SELECT
+                    a.id,
+                    a.nome,
+                    a.telefone,
+                    a.status,
+                    a.valor_mensalidade,
+
+                    COUNT(m.id) FILTER (
+                        WHERE m.status = 'PENDENTE'
+                    ) AS parcelas_pendentes,
+
+                    COUNT(m.id) FILTER (
+                        WHERE m.status = 'PENDENTE'
+                          AND m.data_vencimento < CURRENT_DATE
+                    ) AS parcelas_vencidas,
+
+                    COALESCE(SUM(m.valor) FILTER (
+                        WHERE m.status = 'PENDENTE'
+                    ), 0) AS valor_em_aberto,
+
+                    COALESCE(SUM(m.valor) FILTER (
+                        WHERE m.status = 'PENDENTE'
+                          AND m.data_vencimento < CURRENT_DATE
+                    ), 0) AS valor_vencido
+
+                FROM academia.alunos a
+
+                LEFT JOIN academia.mensalidades m
+                    ON m.aluno_id = a.id
+
+                GROUP BY
+                    a.id,
+                    a.nome,
+                    a.telefone,
+                    a.status,
+                    a.valor_mensalidade
+
+                ORDER BY a.nome ASC;
+            `)
+        ]);
+
+        const dadosResumo = resumoResultado.rows[0];
+
+        const resumo = {
+            alunosAtivos: Number(dadosResumo.alunos_ativos),
+            alunosAfastados: Number(dadosResumo.alunos_afastados),
+            alunosInativos: Number(dadosResumo.alunos_inativos),
+            recebidoNoMes: Number(dadosResumo.recebido_no_mes),
+            valorEmAberto: Number(dadosResumo.valor_em_aberto),
+            mensalidadesVencidas: Number(dadosResumo.mensalidades_vencidas),
+            mensalidadesAVencer: Number(dadosResumo.mensalidades_a_vencer)
+        };
+
+        const alunos = alunosResultado.rows.map((aluno) => ({
+            id: aluno.id,
+            nome: aluno.nome,
+            telefone: aluno.telefone,
+            status: aluno.status,
+            valorMensalidade: Number(aluno.valor_mensalidade),
+            parcelasPendentes: Number(aluno.parcelas_pendentes),
+            parcelasVencidas: Number(aluno.parcelas_vencidas),
+            valorEmAberto: Number(aluno.valor_em_aberto),
+            valorVencido: Number(aluno.valor_vencido)
+        }));
+
+        return res.status(200).json({
+            resumo,
+            alunos
+        });} catch (erro) {
+        console.error("Erro ao carregar dashboard:", erro);
+
+        return res.status(500).json({
+            mensagem: "Erro interno ao carregar dashboard."
+        });
+    }
+});
+
+
 iniciarMensalidadesJob();
 
 app.listen(PORT, () => {
     console.log(`Servidor rodando na porta ${PORT}`);
 });
-
-
